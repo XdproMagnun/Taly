@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Para Mi Taly</title>
+<meta name="claude:search" content="Una rosa en 3D hecha de miles de palabras “te quiero” escritas en 38 idiomas. Se abre sobre un fondo oscuro, la cámara entra a los pétalos y se aleja hasta mostrar la flor con su tallo. Se puede girar, acercar y tocar. Dedicada a Mi Taly, con música de fondo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07040a;--ink:#fbeaf1;--soft:#d9a3bb;--rose:#ff4f93;--mint:#6dffc2;--serif:"Cormorant Garamond",Georgia,"Times New Roman",serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--serif);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:18px;top:calc(env(safe-area-inset-top,0px) + 14px);pointer-events:none;opacity:0;transition:opacity 1.5s}
+#hud b{display:block;font-size:clamp(34px,9vw,56px);font-weight:600;line-height:1;letter-spacing:.01em}
+#hud span{display:block;font-size:clamp(15px,4vw,19px);color:var(--soft);margin-top:4px}
+#zc{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:4;display:none;flex-direction:column;gap:10px}
+#zc button{width:48px;height:48px;border-radius:50%;font:600 26px var(--serif);color:var(--ink);background:#ffffff14;border:1px solid #ffffff30;cursor:pointer}
+#zc button:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+#hint{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 92px);text-align:center;padding:0 24px;font-style:italic;color:var(--soft);font-size:17px;opacity:0;transition:opacity 1.2s;pointer-events:none}
+#cap{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 7vh);text-align:center;padding:0 24px;font-style:italic;font-weight:500;font-size:clamp(22px,6vw,36px);line-height:1.25;white-space:pre-line;pointer-events:none;opacity:0;transition:opacity 1.4s;text-shadow:0 2px 24px #000}
+#cap.on{opacity:1}
+#cap small{display:block;margin-top:14px;font-size:.62em;color:var(--rose);font-style:normal;font-weight:600;letter-spacing:.04em}
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;background:var(--bg);z-index:5;transition:opacity 1.6s}
+#intro.off{opacity:0;pointer-events:none}
+#intro h1{margin:0;font-weight:500;font-style:italic;font-size:clamp(40px,12vw,84px);text-align:center;line-height:1.05}
+#go{font:600 21px var(--serif);color:var(--ink);background:var(--bg);padding:14px 38px;border-radius:12px;border:2px solid transparent;background:linear-gradient(var(--bg),var(--bg)) padding-box,linear-gradient(90deg,#3fd0ff,var(--rose)) border-box;cursor:pointer}
+#go:focus-visible,#mute:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+#mute{position:fixed;right:16px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:4;display:none;font:600 15px var(--serif);color:var(--ink);background:#ffffff14;border:1px solid #ffffff30;border-radius:20px;padding:8px 14px;cursor:pointer}
+.fl{position:fixed;z-index:3;pointer-events:none;font:italic 600 24px var(--serif);color:#ffd0e2;text-shadow:0 0 14px var(--rose);transform:translate(-50%,-50%);animation:fl 2.2s ease-out forwards}
+@keyframes fl{to{transform:translate(-50%,-190%);opacity:0}}
+@media (prefers-reduced-motion:reduce){.fl{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Una rosa hecha de la frase te quiero en muchos idiomas"></canvas>
+<div id="hud"><b id="num">0</b><span id="lab"></span></div>
+<div id="cap"></div>
+<button id="mute" type="button" aria-label="Silenciar música">Música: sí</button>
+<div id="zc"><button id="zi" type="button" aria-label="Acercar">+</button><button id="zo" type="button" aria-label="Alejar">−</button></div>
+<div id="hint">Acércate con + y −, o pellizcando. Arrastra para recorrer la flor y bajar por el tallo</div>
+<div id="intro"><h1>Para<br>Mi Taly</h1><button id="go" type="button">Presióname</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ====== Aquí va tu música: pon la ruta o el enlace del archivo ======
+const MUSIC = "https://www.dropbox.com/scl/fi/f8dqxpuzt9rw5yxfxiruk/Josean-Log-Chachach-Lyric-Video-1.mp3?rlkey=hmepm830hovi1lndds47goiaq&st=oo2whxo4&raw=1";
+// ====================================================================
+const PH=["Te quiero","Te amo","Mi Taly","I love you","Je t’aime","Ti amo","Ich liebe dich","Eu te amo","Ik hou van je","Jag älskar dig","Jeg elsker deg","Rakastan sinua","Kocham cię","Я тебя люблю","Σ’αγαπώ","Seni seviyorum","أحبك","אני אוהב אותך","मैं तुमसे प्यार करता हूँ","আমি তোমাকে ভালোবাসি","愛してる","我爱你","사랑해","Aku cinta kamu","Mahal kita","Anh yêu em","ฉันรักเธอ","Aloha au iā ʻoe","Mi amas vin","Te iubesc","Szeretlek","Miluji tě","Volim te","Обичам те","Ég elska þig","Maite zaitut","T’estimo","Ninakupenda","Ngiyakuthanda","Mo nifẹ rẹ"];
+const LANGS=PH.length-2, TOTAL=22186;
+const CAPS=[[1,3.6,"Esta flor es para ti"],[6.5,9.5,"Te quiero mucho"],[10,13,"Gracias por todo"],[23.5,1e9,"El amor no tiene idioma,\npero todos los idiomas saben expresarlo.","Para Mi Taly"]];
+const KEYS=[[0,4.6,.6,.3],[5,4.2,.9,.4],[9,3.4,2.4,.5],[12,2.7,1.5,.5],[14,.95,1.25,.75],[17,.95,1.0,.65],[19,3.2,-1.3,-.5],[23,6.8,1.7,-1.4]];
+const $=id=>document.getElementById(id);
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+async function boot(){
+  try{await Promise.race([document.fonts.load('italic 600 80px "Cormorant Garamond"'),new Promise(r=>setTimeout(r,1500))]);}catch(e){}
+  // atlas de frases
+  const at=document.createElement("canvas");at.width=2048;at.height=1280;
+  const x=at.getContext("2d");x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";
+  PH.forEach((s,i)=>{let f=96;const fam='"Cormorant Garamond",Georgia,"Noto Sans","Segoe UI",sans-serif';
+    x.font=`600 ${f}px ${fam}`;const w=x.measureText(s).width;if(w>236){f*=236/w;x.font=`600 ${f}px ${fam}`;}
+    x.fillText(s,(i%8)*256+128,Math.floor(i/8)*256+128);});
+  const tex=new THREE.CanvasTexture(at);tex.generateMipmaps=false;tex.minFilter=THREE.LinearFilter;
+
+  const LAY=[3,4,5,6,7,8,9,10],PTS=26000,NS=8400,CEN=50;
+  const pets=[];let ws=0;
+  LAY.forEach((n,li)=>{const lay=li/(LAY.length-1),L=.8+.95*lay;for(let j=0;j<n;j++){const w=L*L/n*.6;pets.push({n,lay,psi:j/n*6.2832+li*.9,w});ws+=w;}});
+  const T=PTS+NS+CEN;
+  const pos=new Float32Array(T*3),aU=new Float32Array(T),aV=new Float32Array(T),aPsi=new Float32Array(T),aLay=new Float32Array(T),aN=new Float32Array(T),aF=new Float32Array(T),aC=new Float32Array(T),aS=new Float32Array(T),col=new Float32Array(T*3),rnd=new Float32Array(T*3),aDel=new Float32Array(T),aHero=new Float32Array(T);
+  const cell=()=>{const r=Math.random();return r<.16?0:r<.24?2:Math.floor(Math.random()*PH.length)};
+  const base=l=>[.78+.22*l,.05+.4*l,.34+.32*l];
+  let n=0;
+  pets.forEach(p=>{const c=Math.round(PTS*p.w/ws),b0=base(p.lay);for(let q=0;q<c&&n<PTS;q++,n++){
+    const u=Math.pow(Math.random(),.6),v=Math.random()*2-1,sp=Math.random()<.1?.5:0,e=.28*u*u+.3*v*v+sp,j=Math.random()*.1-.05;
+    aU[n]=u;aV[n]=v;aPsi[n]=p.psi;aLay[n]=p.lay;aN[n]=p.n;aC[n]=cell();aS[n]=.06+Math.random()*.04;
+    for(let k=0;k<3;k++)col[n*3+k]=Math.max(0,Math.min(1,b0[k]+(1-b0[k])*e+j));}});
+  for(;n<PTS;n++){aF[n]=1;}
+  for(;n<PTS+6000;n++){const s=Math.random(),y=-.05-5.3*s,cx=0,cz=0,a=Math.random()*6.283,r=.14*(1-.3*s);
+    pos.set([cx+r*Math.cos(a),y,cz+r*Math.sin(a)],n*3);}
+  for(;n<PTS+NS;n++){const L=n%2,s=L?.62:.38,u=Math.random(),v=Math.random()*2-1,th=L?2.4:-.6,w=.38*Math.sin(Math.PI*u)*v,
+    bx=0,by=-.05-5.3*s,bz=0,len=1.7*u;
+    pos.set([bx+Math.cos(th)*len-Math.sin(th)*w,by+.55*u-.5*u*u+.06*Math.abs(v)*u,bz+Math.sin(th)*len+Math.cos(th)*w],n*3);}
+  for(;n<T;n++){pos.set([(Math.random()-.5)*.08,.03+Math.random()*.05,(Math.random()-.5)*.08],n*3);}
+  for(let i=PTS;i<T;i++){aF[i]=1;aC[i]=cell();aS[i]=i<PTS+NS?.09+Math.random()*.06:.03;const g=.75+Math.random()*.25;col.set([.3*g,1*g,.62*g],i*3);}
+  for(let i=0;i<T;i++){rnd[i*3]=(Math.random()-.5)*12;rnd[i*3+1]=(Math.random()-.5)*7;rnd[i*3+2]=(Math.random()-.5)*5;aDel[i]=Math.random();aHero[i]=Math.random()<.09?1:0;}
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute("position",new THREE.BufferAttribute(pos,3));
+  [["aU",aU,1],["aV",aV,1],["aPsi",aPsi,1],["aLay",aLay,1],["aN",aN,1],["aF",aF,1],["aCell",aC,1],["aSz",aS,1],["aCol",col,3],["aRnd",rnd,3],["aDel",aDel,1],["aHero",aHero,1]].forEach(([k,a,s])=>geo.setAttribute(k,new THREE.BufferAttribute(a,s)));
+  const U={uBig:{value:0},uOpen:{value:0},uAsm:{value:0},uTime:{value:0},uPulse:{value:0},uScale:{value:500},uPR:{value:1},uTex:{value:tex}};
+  const mat=new THREE.ShaderMaterial({uniforms:U,transparent:true,
+   vertexShader:`attribute float aU,aV,aPsi,aLay,aN,aF,aCell,aSz,aDel,aHero;attribute vec3 aCol,aRnd;uniform float uBig,uOpen,uAsm,uTime,uPulse,uScale,uPR;varying vec3 vC;varying float vCell;
+void main(){vec3 p=position;
+if(aF<.5){
+float m=smoothstep(0.0,1.0,clamp(uOpen*1.7-(1.0-aLay)*.7,0.0,1.0));
+float L=.8+.95*aLay;
+float p0=mix(mix(.08,.45,aLay),mix(.4,1.35,aLay),m);
+float k=mix(mix(-.2,-1.0,aLay),mix(.8,1.1,aLay),m);
+float h=k*aU*.5;float sn=abs(h)<.001?1.0:sin(h)/h;
+float r=L*aU*sin(p0+h)*sn;float y=L*aU*cos(p0+h)*sn;
+float w=pow(max(sin(3.14159*pow(aU,.7)),0.0),.6);
+float ang=aPsi+aV*w*1.5*3.14159/aN;
+y+=.14*L*aV*aV*aU+.05*L*sin(aV*6.0+aPsi*2.0+aU*3.0)*aU*aU*m;
+r*=1.0-.07*aV*aV;
+p=vec3(r*cos(ang),y,r*sin(ang));
+p+=normalize(p+.001)*sin(length(p)*7.0-uTime*3.0)*.04*uPulse;
+p*=1.0+.012*sin(uTime*1.3);p+=normalize(p+.001)*(aDel-.5)*.07;}
+float ar=smoothstep(0.0,1.0,clamp((uAsm-aDel*.6)/.4,0.0,1.0));
+p+=aRnd*(aHero>.5?.7:1.0)*pow(1.0-ar,2.0);
+vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;
+gl_PointSize=clamp(aSz*uScale/(-mv.z)*uPR*(1.0+aHero*(7.0*pow(1.0-ar,1.5)+3.0*uBig)),1.0,220.0);vC=mix(aCol,vec3(1.0,.93,.96),aHero*((1.0-ar)*.9+uBig*.5));vCell=aCell;}`,
+   fragmentShader:`uniform sampler2D uTex;varying vec3 vC;varying float vCell;
+void main(){float c=mod(vCell,8.0),r=floor(vCell/8.0);
+vec2 uv=vec2((c+gl_PointCoord.x)/8.0,1.0-(r+gl_PointCoord.y)/5.0);
+float a=texture2D(uTex,uv).a;if(a<.35)discard;gl_FragColor=vec4(vC,1.0);}`});
+  const rose=new THREE.Points(geo,mat);rose.frustumCulled=false;
+  const grp=new THREE.Group();grp.add(rose);
+  const sc=new THREE.Scene();sc.add(grp);
+  // estrellas
+  const sp=new Float32Array(900);for(let i=0;i<900;i++)sp[i]=(Math.random()-.5)*(i%3==1?24:30);
+  const sg=new THREE.BufferGeometry();sg.setAttribute("position",new THREE.BufferAttribute(sp,3));
+  sc.add(new THREE.Points(sg,new THREE.PointsMaterial({size:.03,color:0xffd6e6,transparent:true,opacity:.6})));
+  const cam=new THREE.PerspectiveCamera(50,1,.05,80);
+  const ren=new THREE.WebGLRenderer({canvas:$("c"),antialias:true});ren.setClearColor(0x07040a);
+  const resize=()=>{const w=innerWidth,h=innerHeight,pr=Math.min(devicePixelRatio||1,2);ren.setPixelRatio(pr);ren.setSize(w,h,false);
+    cam.aspect=w/h;cam.updateProjectionMatrix();U.uPR.value=pr;U.uScale.value=h*.5/Math.tan(cam.fov*Math.PI/360);};
+  resize();addEventListener("resize",resize);
+
+  // interacción
+  let zoom=1,zT=1,panY=0,tt=0,ui=false,down=false,moved=0,vel=0;const ZM=.12;
+  const cv=$("c");
+  const pts=new Map();let pd=0;
+  cv.addEventListener("pointerdown",e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});cv.setPointerCapture(e.pointerId);if(pts.size===1)moved=0;down=true;
+    if(pts.size===2){const [p,q]=[...pts.values()];pd=Math.hypot(p.x-q.x,p.y-q.y);}});
+  cv.addEventListener("pointermove",e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+    if(pts.size>=2){const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pd>0&&tt>23)zT=Math.max(ZM,Math.min(1.4,zT*pd/d));pd=d;moved+=99;return;}
+    moved+=Math.abs(dx)+Math.abs(dy);grp.rotation.y+=dx*.007;vel=dx*.007;
+    if(tt>23&&zoom<.9)panY=Math.max(-5.3,Math.min(1.6,panY+dy*.02*(.3+zoom)));else grp.rotation.x=Math.max(-.6,Math.min(.6,grp.rotation.x+dy*.004));});
+  const up=e=>{const had=pts.delete(e.pointerId);if(pts.size<2)pd=0;
+    if(!pts.size){down=false;if(had&&e.type==="pointerup"&&moved<8){U.uPulse.value=1;if(!reduce){const d=document.createElement("div");d.className="fl";d.textContent=PH[Math.floor(Math.random()*PH.length)];d.style.left=e.clientX+"px";d.style.top=e.clientY+"px";document.body.appendChild(d);setTimeout(()=>d.remove(),2300);}}}};
+  cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+  cv.addEventListener("wheel",e=>{if(tt>23)zT=Math.max(ZM,Math.min(1.4,zT*Math.exp(e.deltaY*.0015)));},{passive:true});
+  $("zi").onclick=()=>{zT=Math.max(ZM,zT*.6)};$("zo").onclick=()=>{zT=Math.min(1.4,zT/.6)};
+
+  // música
+  const au=new Audio();au.loop=true;let on=!!MUSIC;if(MUSIC)au.src=MUSIC;au.addEventListener("error",()=>{on=false;mb.textContent="Sin música";});
+  const mb=$("mute");if(MUSIC)mb.style.display="block";
+  mb.onclick=()=>{on=!on;on?au.play().catch(()=>{}):au.pause();mb.textContent=on?"Música: sí":"Música: no";mb.setAttribute("aria-label",on?"Silenciar música":"Activar música");};
+
+  // línea de tiempo
+  let t0=null,last=0,capI=-1;
+  const ease=x=>x*x*(3-2*x),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const ph=innerWidth<innerHeight;
+  function frame(now){
+    requestAnimationFrame(frame);
+    const dt=Math.min((now-last)/1000,.05);last=now;
+    const t=t0===null?0:(now-t0)/1000;tt=t;if(t<=23){zT=1;panY=0;}
+    if(t>23&&!ui){ui=true;$("zc").style.display="flex";$("hint").style.opacity=1;setTimeout(()=>{$("hint").style.opacity=0},8000);}
+    U.uTime.value=now/1000;U.uOpen.value=ease(clamp((t-6)/6.5,0,1));U.uAsm.value=clamp(t/7,0,1);U.uBig.value=clamp(1-Math.abs(t-15.5)/2.5,0,1);U.uPulse.value*=Math.pow(.05,dt);
+    let k=0;while(k<KEYS.length-2&&t>KEYS[k+1][0])k++;
+    const a=KEYS[k],b=KEYS[k+1],f=ease(clamp((t-a[0])/(b[0]-a[0]),0,1));
+    const m=i=>a[i]+(b[i]-a[i])*f,asp=cam.aspect<1?1.45:1;
+    zoom+=(zT-zoom)*Math.min(1,dt*6);
+    const c=t>23?clamp((1-zoom)/.55,0,1):0;let D=m(1)*asp*(t>23?Math.max(1,zoom):1),Y=m(2),TY=m(3);
+    if(c>0){const e=ease(c),tc=.55+panY;D+=(.85*asp-D)*e;Y+=(tc+.65-Y)*e;TY+=(tc-TY)*e;if(zoom<.45)D*=Math.max(.2,zoom/.45);}
+    cam.position.set(0,Y,D);cam.lookAt(0,TY,0);U.uBig.value=Math.max(U.uBig.value,c*.7);
+    if(!down){vel*=.95;grp.rotation.y+=vel+(reduce?0:.0025*Math.min(1,zoom));}
+    if(t0!==null){
+      const pr=ease(clamp(t/7,0,1));$("num").textContent=Math.round(TOTAL*pr).toLocaleString("es-MX");
+      $("lab").textContent=`te quiero, en ${Math.ceil(LANGS*pr)} idiomas`;
+      let ci=-1;CAPS.forEach((c,i)=>{if(t>=c[0]&&t<c[1])ci=i;});
+      if(ci!==capI){capI=ci;const el=$("cap");
+        if(ci<0)el.classList.remove("on");else{const c=CAPS[ci];el.textContent=c[2];if(c[3]){const s=document.createElement("small");s.textContent=c[3];el.appendChild(s);}el.classList.add("on");}}
+    }
+    ren.render(sc,cam);
+  }
+  requestAnimationFrame(frame);
+  $("go").onclick=()=>{$("intro").classList.add("off");$("hud").style.opacity=1;t0=performance.now();if(MUSIC)au.play().catch(()=>{});};
+}
+boot();
+</script>
+</body>
+</html>
